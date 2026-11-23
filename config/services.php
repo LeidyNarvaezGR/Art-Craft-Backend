@@ -59,6 +59,9 @@ return [
 
     'artcraft_demo' => [
     'key' => env('ARTCRAFT_DEMO_KEY'),
+    ],
+    'artcraft' => [
+    'api_url' => env('ARTCRAFT_API_URL'),
+    'api_token' => env('ARTCRAFT_API_TOKEN'),
 ],
-
 ];

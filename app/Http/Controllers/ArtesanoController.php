@@ -7,13 +7,13 @@ use App\Services\CloudinaryService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class ArtesanoController extends Controller
 {
     public function __construct(
         private CloudinaryService $cloudinary,
-    ) {
-    }
+    ) {}
 
     public function perfil(): View
     {
@@ -89,7 +89,6 @@ class ArtesanoController extends Controller
                 // Guardar los datos devueltos por Cloudinary
                 $imagenUrl = $subida['secure_url'];
                 $publicId = $subida['public_id'];
-
             } catch (\Throwable $e) {
 
                 report($e);
@@ -101,7 +100,39 @@ class ArtesanoController extends Controller
                     ->withInput();
             }
         }
+        // 4. Enviar el producto a Railway
+        try {
+            $respuesta = Http::withToken(
+                config('services.artcraft.api_token')
+            )
+                ->acceptJson()
+                ->timeout(20)
+                ->post(
+                    rtrim(config('services.artcraft.api_url'), '/') . '/api/productos/remoto',
+                    [
+                        'nombre' => $datos['nombre'],
+                        'descripcion' => $datos['descripcion'],
+                        'categoria' => $datos['categoria'],
+                        'precio' => (int) $datos['precio'],
+                        'imagen' => $imagenNombre,
+                        'cloudinary_public_id' => $publicId,
+                        'cloudinary_imagen_url' => $imagenUrl,
+                    ]
+                );
 
+            if (!$respuesta->successful()) {
+                return back()->withErrors([
+                    'producto' => 'No se pudo registrar el producto en Railway. Código: '
+                        . $respuesta->status()
+                ]);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withErrors([
+                'producto' => 'No se pudo conectar con Railway.'
+            ]);
+        }
         // 4. Registrar el producto en MySQL
         Producto::create([
             'nombre' => $datos['nombre'],
@@ -118,9 +149,7 @@ class ArtesanoController extends Controller
         // 5. Mostrar mensaje de confirmación
         return back()->with(
             'mensaje',
-            'Producto '.$datos['nombre'].' registrado correctamente.'
+            'Producto ' . $datos['nombre'] . ' registrado correctamente.'
         );
     }
 }
-
-
