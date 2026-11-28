@@ -47,4 +47,8 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+    public function productos()
+{
+    return $this->hasMany(Producto::class, 'artesano_id');
+}
 }
