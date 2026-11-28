@@ -8,6 +8,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\JsonResponse;
 
 class AdminController extends Controller
 {
@@ -78,4 +79,27 @@ class AdminController extends Controller
 
         return back()->with('mensaje', "Producto \"{$nombre}\" eliminado.");
     }
+
+   public function eliminarApi(Request $request, Producto $producto): JsonResponse
+{
+    $token = config('services.admin_api.token');
+
+    if (
+        !is_string($token) ||
+        $token === '' ||
+        !hash_equals($token, $request->bearerToken() ?? '')
+    ) {
+        return response()->json([
+            'mensaje' => 'Acceso no autorizado.'
+        ], 403);
+    }
+
+    $nombre = $producto->nombre;
+
+    $producto->delete();
+
+    return response()->json([
+        'mensaje' => "Producto {$nombre} eliminado correctamente."
+    ], 200);
+}
 }

@@ -1,3 +1,4 @@
+
 <?php
 
 return [
@@ -6,12 +7,6 @@ return [
     |--------------------------------------------------------------------------
     | Third Party Services
     |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
     */
 
     'postmark' => [
@@ -37,19 +32,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Wompi (pasarela de pagos - Colombia)
+    | Groq - Chatbot
     |--------------------------------------------------------------------------
     */
+
     'groq' => [
-    'key' => env('GROQ_API_KEY'),
-    'model' => env('GROQ_MODEL', 'llama-3.1-8b-instant'),
-],
+        'key' => env('GROQ_API_KEY'),
+        'model' => env('GROQ_MODEL', 'llama-3.1-8b-instant'),
+    ],
 
     /*
     |--------------------------------------------------------------------------
-    | Cloudinary (almacenamiento de imágenes)
+    | Cloudinary - Almacenamiento de imágenes
     |--------------------------------------------------------------------------
     */
+
     'cloudinary' => [
         'cloud_name' => env('CLOUDINARY_CLOUD_NAME'),
         'api_key' => env('CLOUDINARY_API_KEY'),
@@ -57,11 +54,35 @@ return [
         'url' => env('CLOUDINARY_URL'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | ART CRAFT - Pagos de demostración
+    |--------------------------------------------------------------------------
+    */
+
     'artcraft_demo' => [
-    'key' => env('ARTCRAFT_DEMO_KEY'),
+        'key' => env('ARTCRAFT_DEMO_KEY'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | ART CRAFT - API de productos
+    |--------------------------------------------------------------------------
+    */
+
     'artcraft' => [
-    'api_url' => env('ARTCRAFT_API_URL'),
-    'api_token' => env('ARTCRAFT_API_TOKEN'),
-],
+        'api_url' => env('ARTCRAFT_API_URL'),
+        'api_token' => env('ARTCRAFT_API_TOKEN'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | ART CRAFT - API administrativa
+    |--------------------------------------------------------------------------
+    */
+
+    'admin_api' => [
+        'token' => env('ADMIN_API_TOKEN'),
+    ],
+
 ];
