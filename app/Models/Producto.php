@@ -22,8 +22,6 @@ class Producto extends Model
         'cloudinary_imagen_url',
         'ruta_detalle',
         'destacado',
-        'artesano_id',
-        'stock',
         'activo',
     ];
 
@@ -88,8 +86,5 @@ class Producto extends Model
     {
         return $query->where('categoria', $categoria);
     }
-    public function artesano()
-{
-    return $this->belongsTo(User::class, 'artesano_id');
-}
+   
 }

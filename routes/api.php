@@ -5,6 +5,7 @@ use App\Http\Controllers\PagoController;
 use App\Http\Controllers\ArtesanoController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
+use App\Http\Controllers\ContenidoController;
 
 /*
 |--------------------------------------------------------------------------
@@ -99,3 +100,4 @@ Route::post('/productos/remoto', function (Request $request) {
         'producto' => $producto,
     ], 201);
 });
+
