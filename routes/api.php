@@ -104,49 +104,60 @@ Route::post('/productos/remoto', function (Request $request) {
         $tokenEsperado === '' ||
         !hash_equals($tokenEsperado, $token)
     ) {
-
         return response()->json([
             'mensaje' => 'No autorizado'
         ], 401);
-
     }
 
     $datos = $request->validate([
-
+        'user_id' => ['required', 'integer', 'min:1'],
         'nombre' => ['required', 'string', 'max:120'],
-
         'categoria' => ['required', 'string', 'max:60'],
-
         'precio' => ['required', 'integer', 'min:1'],
-
         'descripcion' => ['required', 'string', 'max:1000'],
-
         'imagen' => ['required', 'string', 'max:255'],
-
         'cloudinary_public_id' => ['required', 'string', 'max:255'],
-
         'cloudinary_imagen_url' => ['required', 'url', 'max:255'],
-
     ]);
 
     $producto = \App\Models\Producto::create([
-
         ...$datos,
-
         'ruta_detalle' => 'mostrar-producto',
-
         'destacado' => false,
-
     ]);
 
     return response()->json([
-
         'mensaje' => 'Producto registrado correctamente',
-
         'producto' => $producto,
-
     ], 201);
 
+});
+
+
+Route::get('/artesanos/{userId}/productos', function (
+    Request $request,
+    int $userId
+) {
+    $token = $request->bearerToken();
+    $tokenEsperado = config('services.artcraft.api_token');
+
+    if (
+        !is_string($token) ||
+        !is_string($tokenEsperado) ||
+        $tokenEsperado === '' ||
+        !hash_equals($tokenEsperado, $token)
+    ) {
+        return response()->json([
+            'mensaje' => 'No autorizado',
+        ], 401);
+    }
+
+    $productos = \App\Models\Producto::query()
+        ->where('user_id', $userId)
+        ->latest('id')
+        ->get();
+
+    return response()->json($productos);
 });
 
 

@@ -13,16 +13,16 @@ class Producto extends Model
     private static ?array $imagenes = null;
 
     protected $fillable = [
-        'nombre',
-        'descripcion',
-        'categoria',
-        'precio',
-        'imagen',
-        'cloudinary_public_id',
-        'cloudinary_imagen_url',
-        'ruta_detalle',
-        'destacado',
-        'activo',
+         'nombre',
+    'descripcion',
+    'categoria',
+    'precio',
+    'imagen',
+    'cloudinary_public_id',
+    'cloudinary_imagen_url',
+    'ruta_detalle',
+    'destacado',
+    'user_id',
     ];
 
     protected function casts(): array
