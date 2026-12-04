@@ -12,7 +12,7 @@ class CatalogoController extends Controller
 
 public function apiCatalogo(Request $request): \Illuminate\Http\JsonResponse
 {
-    $productos = Producto::query()
+    $productos = Producto::query()->where('activo', true)
         ->when($request->filled('categoria'), function ($query) use ($request) {
             $query->deCategoria($request->query('categoria'));
         })
@@ -27,6 +27,7 @@ public function apiCatalogo(Request $request): \Illuminate\Http\JsonResponse
                 'precio' => $producto->precio,
                 'imagen' => $producto->imagen_url,
                 'url' => $producto->url,
+                'stock' => (int) $producto->stock,
                 'destacado' => (bool) $producto->destacado,
             ];
         });

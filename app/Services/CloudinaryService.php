@@ -55,7 +55,8 @@ class CloudinaryService
      */
     public function subirImagen(
         $file,
-        string $folder = 'artcraft/productos'
+        string $folder = 'artcraft/productos',
+        string $tipo = 'upload'
     ): ?array {
 
         // 1. Verificar la configuración
@@ -79,6 +80,7 @@ class CloudinaryService
                 ->upload($rutaArchivo, [
                     'folder' => $folder,
                     'resource_type' => 'image',
+                    'type' => $tipo,
                     'transformation' => [
                         'quality' => 'auto:good',
                         'fetch_format' => 'auto',
@@ -105,6 +107,7 @@ class CloudinaryService
                 'public_id' => $publicId,
                 'secure_url' => $secureUrl,
                 'version' => $version,
+                'format' => $respuesta['format'] ?? null,
             ];
 
         } catch (\Throwable $e) {
@@ -149,7 +152,16 @@ class CloudinaryService
     /**
      * Elimina una imagen de Cloudinary.
      */
-    public function eliminarImagen(string $publicId): bool
+    public function urlFotoPrivada(string $referencia, string $formato): ?string
+    {
+        if (! $this->estaConfigurado()) return null;
+
+        return $this->cloudinary->uploadApi()->privateDownloadUrl($referencia, $formato, [
+            'type' => 'private', 'attachment' => false, 'expires_at' => now()->addMinutes(10)->timestamp,
+        ]);
+    }
+
+    public function eliminarImagen(string $publicId, string $tipo = 'upload'): bool
     {
         if (!$this->estaConfigurado()) {
             return false;
@@ -159,7 +171,7 @@ class CloudinaryService
 
             $respuesta = $this->cloudinary
                 ->uploadApi()
-                ->destroy($publicId);
+                ->destroy($publicId, ['type' => $tipo]);
 
             return ($respuesta['result'] ?? null) === 'ok';
 

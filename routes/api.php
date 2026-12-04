@@ -1,4 +1,3 @@
-
 <?php
 
 use App\Http\Controllers\CatalogoController;
@@ -63,7 +62,7 @@ Route::get('/mis-ordenes', [PagoController::class, 'misOrdenes'])
 
 // --- PAGOS SIMULADOS ---
 
-if (app()->environment('local')) {
+if (app()->environment('local', 'testing')) {
 
     Route::post(
         '/pago/confirmar-simulado',
@@ -76,6 +75,7 @@ if (app()->environment('local')) {
 // --- PRODUCTOS DEL ARTESANO ---
 
 Route::post('/productos', [ArtesanoController::class, 'guardarProducto'])
+    ->middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileAccount::class.':artesano'])
     ->name('api.productos.guardar');
 
 
@@ -161,3 +161,86 @@ Route::get('/admin/pedidos', [
     AdminPedidosController::class,
     'index'
 ]);
+
+Route::prefix('movil/auth')->controller(\App\Http\Controllers\MobileAuthController::class)->group(function () {
+    Route::post('registro', 'register')->middleware('throttle:5,1,registro-movil');
+    Route::post('login', 'login')->middleware('throttle:10,1,login-movil');
+    Route::post('recuperar', 'forgot')->middleware('throttle:5,1,recuperar-movil');
+    Route::post('restablecer', 'reset')->middleware('throttle:5,1,restablecer-movil');
+
+    Route::get('sesion', 'me')->middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileAccount::class]);
+    Route::post('salir', 'logout')->middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileAccount::class.':logout']);
+});
+
+Route::prefix('movil')->middleware('auth:sanctum')->controller(\App\Http\Controllers\PedidosMovilController::class)->group(function () {
+    Route::middleware(\App\Http\Middleware\EnsureMobileAccount::class.':cliente')->group(function () {
+        Route::post('checkout/cotizar', 'cotizar')->middleware('throttle:20,1');
+        Route::post('pedidos', 'crear')->middleware('throttle:20,1');
+        Route::post('pedidos/{id}/pago', 'pago')->whereNumber('id')->middleware('throttle:20,1');
+        Route::get('pedidos', 'index');
+        Route::get('pedidos/{id}', 'show')->whereNumber('id');
+    });
+    Route::get('artesano/ventas', 'ventas')->middleware(\App\Http\Middleware\EnsureMobileAccount::class.':artesano');
+    Route::middleware(\App\Http\Middleware\EnsureMobileAccount::class.':admin')->group(function () {
+        Route::get('admin/pedidos', 'adminIndex');
+        Route::get('admin/pedidos/{id}', 'adminShow')->whereNumber('id');
+        Route::patch('admin/pedidos/{id}/estado', 'adminEstado')->whereNumber('id');
+    });
+});
+
+Route::get('movil/imagenes-artesano/{archivo}', [\App\Services\ImagenArtesano::class, 'mostrar'])
+    ->where('archivo', '[a-zA-Z0-9]+\.(?:jpg|jpeg|png|webp)')->name('api.imagen-artesano');
+
+Route::prefix('movil/artesano')->middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileAccount::class.':artesano'])
+    ->controller(\App\Http\Controllers\ArtesanoMovilController::class)->group(function () {
+        Route::get('dashboard', 'dashboard');
+        Route::get('productos', 'index');
+        Route::get('categorias', 'categorias');
+        Route::post('productos', 'crear')->middleware('throttle:10,1');
+        Route::post('productos/{id}', 'editar')->whereNumber('id')->middleware('throttle:10,1');
+        Route::delete('productos/{id}', 'desactivar')->whereNumber('id');
+        Route::get('pedidos', 'pedidos');
+        Route::get('perfil', 'perfil');
+        Route::patch('perfil', 'actualizarPerfil');
+        Route::patch('perfil/contrasena', 'cambiarClave')->middleware('throttle:5,1');
+    });
+
+Route::prefix('movil/admin')->middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileAccount::class.':admin'])
+    ->controller(\App\Http\Controllers\AdminMovilController::class)->group(function () {
+        Route::get('dashboard', 'dashboard');
+        Route::get('usuarios', 'usuarios');
+        Route::get('usuarios/{id}', 'detalleUsuario')->whereNumber('id');
+        Route::patch('usuarios/{id}/estado', 'estadoUsuario')->whereNumber('id')->middleware('throttle:20,1');
+        Route::get('productos', 'productos');
+        Route::patch('productos/{id}/estado', 'estadoProducto')->whereNumber('id');
+        Route::get('reportes', 'reportes');
+        Route::get('reportes/exportar', 'exportar')->middleware('throttle:5,1');
+        Route::get('perfil', 'perfil');
+        Route::patch('perfil', 'actualizarPerfil')->middleware('throttle:8,1');
+        Route::patch('perfil/contrasena', 'cambiarClave')->middleware('throttle:5,1');
+    });
+
+Route::get('movil/perfil/imagen/{usuario}/{archivo}', [\App\Http\Controllers\PerfilMovilController::class, 'archivo'])
+    ->whereNumber('usuario')->where('archivo', '[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)')
+    ->middleware('signed')->name('movil.foto-privada');
+
+Route::prefix('movil')->middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileAccount::class])
+    ->controller(\App\Http\Controllers\PerfilMovilController::class)->group(function () {
+        Route::get('perfil', 'show');
+        Route::patch('perfil', 'update')->middleware('throttle:8,1');
+        Route::patch('perfil/contrasena', 'clave')->middleware('throttle:5,1');
+        Route::post('perfil/foto', 'subirFoto')->middleware('throttle:10,1');
+        Route::delete('perfil/foto', 'quitarFoto');
+        Route::get('notificaciones', 'notificaciones');
+        Route::patch('notificaciones/leidas', 'leer');
+        Route::patch('notificaciones/{id}/leida', 'leer')->whereUuid('id');
+        Route::get('metodos-pago', 'metodos')->middleware(\App\Http\Middleware\EnsureMobileAccount::class.':cliente');
+    });
+
+Route::prefix('movil/direcciones')->middleware(['auth:sanctum', \App\Http\Middleware\EnsureMobileAccount::class.':cliente'])
+    ->controller(\App\Http\Controllers\DireccionesMovilController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store')->middleware('throttle:12,1');
+        Route::patch('{id}', 'update')->whereNumber('id');
+        Route::delete('{id}', 'destroy')->whereNumber('id');
+    });

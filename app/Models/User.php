@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use \Laravel\Sanctum\HasApiTokens, HasFactory, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -45,8 +45,18 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'blocked_at' => 'datetime',
         ];
     }
+    public function canAccessMobile(): bool
+    {
+        return ! $this->blocked_at && match ($this->rol) {
+            'cliente', 'artesano' => true,
+            'admin' => $this->mobile_admin_enabled_at !== null,
+            default => false,
+        };
+    }
+
     public function productos()
 {
     return $this->hasMany(Producto::class, 'artesano_id');

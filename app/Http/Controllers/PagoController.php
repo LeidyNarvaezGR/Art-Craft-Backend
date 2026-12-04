@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Orden;
 use App\Models\Producto;
+use App\Services\PagoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -11,19 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class PagoController extends Controller
 {
-    // Solo se permiten pagos de prueba en desarrollo.
-    private function verificarEntorno(): void
-    {
-        abort_unless(
-            app()->environment('local'),
-            403,
-            'Los pagos simulados solo están disponibles en desarrollo.'
-        );
-    }
+    public function __construct(private PagoService $pagos) {}
 
     public function crear(Request $request)
     {
-        $this->verificarEntorno();
+        $this->pagos->verificarEntorno();
 
         $datos = $request->validate([
             'nombre' => 'required|string|max:150',
@@ -31,7 +24,7 @@ class PagoController extends Controller
             'telefono' => 'required|string|max:30',
             'direccion' => 'required|string|max:255',
             'ciudad' => 'required|string|max:100',
-            'metodo_pago' => 'required|in:tarjeta,nequi,pse',
+            'metodo_pago' => 'required|in:'.implode(',', PagoService::METODOS),
             'intento_compra' => 'required|uuid',
             'productos' => 'required|array|min:1',
             'productos.*.id' => 'required|integer|distinct|exists:productos,id',
@@ -45,6 +38,7 @@ class PagoController extends Controller
         )->first();
 
         if ($ordenExistente) {
+            abort_unless($ordenExistente->usuario_id === null && $ordenExistente->email === $datos['email'], 409);
             return response()->json([
                 'success' => true,
                 'mensaje' => 'Esta compra ya estaba registrada.',
@@ -81,6 +75,7 @@ class PagoController extends Controller
 
             $detalles[] = [
                 'producto_id' => $producto->id,
+                'artesano_id' => $producto->artesano_id,
                 'nombre' => $producto->nombre,
                 'precio' => $precio,
                 'cantidad' => $cantidad,
@@ -88,7 +83,7 @@ class PagoController extends Controller
             ];
         }
 
-        $envio = 10000;
+        $envio = PagoService::ENVIO;
         $total = $subtotal + $envio;
 
         $orden = DB::transaction(function () use (
@@ -134,7 +129,7 @@ class PagoController extends Controller
 
 public function confirmarSimulado(Request $request)
 {
-    $this->verificarEntorno();
+    $this->pagos->verificarEntorno();
 
     // Comprobar que la solicitud venga de nuestro frontend.
     $clave = config('services.artcraft_demo.key');
@@ -156,36 +151,9 @@ public function confirmarSimulado(Request $request)
         'referencia' => 'required|string',
     ]);
 
-    $orden = DB::transaction(function () use ($datos) {
-
-        $orden = Orden::whereKey($datos['orden_id'])
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        // Verificar que la referencia sea correcta.
-        if ($orden->referencia !== $datos['referencia']) {
-            abort(409, 'La referencia de la orden no coincide.');
-        }
-
-        // Si ya está aprobado, no modificarlo nuevamente.
-        if ($orden->estado_pago === 'aprobado') {
-            return $orden;
-        }
-
-        // Solo se pueden aprobar órdenes pendientes.
-        if ($orden->estado_pago !== 'pendiente') {
-            abort(409, 'Esta orden no se puede confirmar.');
-        }
-
-        // Aprobar el pago simulado.
-        $orden->estado_pago = 'aprobado';
-        $orden->estado = 'confirmada';
-        $orden->fecha_pago = now();
-
-        $orden->save();
-
-        return $orden;
-    });
+    $orden = Orden::whereNull('usuario_id')->findOrFail($datos['orden_id']);
+    abort_unless($orden->referencia === $datos['referencia'], 409, 'La referencia de la orden no coincide.');
+    $orden = $this->pagos->procesarPago($orden, $orden->intento_compra ?? (string) Str::uuid(), false);
 
     return response()->json([
         'success' => true,
