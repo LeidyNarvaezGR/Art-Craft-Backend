@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -23,6 +22,11 @@ class User extends Authenticatable
         'email',
         'password',
         'rol',
+        'foto_perfil',
+        'cloudinary_public_id',
+        'descripcion',
+        'telefono',
+        'ubicacion',
     ];
 
     /**
@@ -48,6 +52,7 @@ class User extends Authenticatable
             'blocked_at' => 'datetime',
         ];
     }
+
     public function canAccessMobile(): bool
     {
         return ! $this->blocked_at && match ($this->rol) {
@@ -57,8 +62,8 @@ class User extends Authenticatable
         };
     }
 
-    public function productos()
-{
-    return $this->hasMany(Producto::class, 'artesano_id');
-}
+    public function productos(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Producto::class, 'artesano_id');
+    }
 }

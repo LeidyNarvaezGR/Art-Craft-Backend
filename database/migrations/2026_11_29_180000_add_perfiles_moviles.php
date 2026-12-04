@@ -7,8 +7,11 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->string('foto_perfil')->nullable();
+        $agregarFotoPerfil = ! Schema::hasColumn('users', 'foto_perfil');
+        Schema::table('users', function (Blueprint $table) use ($agregarFotoPerfil) {
+            if ($agregarFotoPerfil) {
+                $table->string('foto_perfil')->nullable();
+            }
             $table->string('foto_formato', 12)->nullable();
         });
         Schema::create('direcciones_moviles', function (Blueprint $table) {

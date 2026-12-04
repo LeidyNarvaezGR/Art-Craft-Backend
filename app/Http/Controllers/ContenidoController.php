@@ -6,6 +6,7 @@ use App\Support\Notificaciones;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use App\Services\CloudinaryService;
 
 class ContenidoController extends Controller
 {
@@ -41,4 +42,14 @@ class ContenidoController extends Controller
 
         return back()->with('mensaje', 'Mensaje enviado (demo). Gracias por escribirnos.');
     }
+    public function imagenes(CloudinaryService $cloudinary)
+{
+    $imagenes = [];
+
+    foreach (config('imagenes', []) as $nombre => $publicId) {
+        $imagenes[$nombre] = $cloudinary->obtenerUrl($publicId);
+    }
+
+    return response()->json($imagenes);
+}
 }

@@ -5,6 +5,7 @@ use App\Http\Controllers\PagoController;
 use App\Http\Controllers\ArtesanoController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminPedidosController;
+use App\Http\Controllers\ChatbotController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 
@@ -12,15 +13,12 @@ use Illuminate\Http\Request;
 |--------------------------------------------------------------------------
 | API Routes - Art Craft Backend
 |--------------------------------------------------------------------------
-|
-| Estas rutas están pensadas para ser consumidas por un frontend separado
-| (React, Vue, móvil, etc.).
-|
 */
 
 // --- CATÁLOGO DE PRODUCTOS ---
 
-Route::get('/catalogo', [CatalogoController::class, 'apiCatalogo'])->name('api.catalogo');
+Route::get('/catalogo', [CatalogoController::class, 'apiCatalogo'])
+    ->name('api.catalogo');
 
 Route::get('/catalogo/bisuteria', [CatalogoController::class, 'bisuteria']);
 
@@ -37,15 +35,20 @@ Route::get('/catalogo/destacados', [CatalogoController::class, 'masVendidos']);
 
 // --- CARRITO ---
 
-Route::get('/carrito', [App\Http\Controllers\CarritoController::class, 'index'])->name('api.carrito');
+Route::get('/carrito', [App\Http\Controllers\CarritoController::class, 'index'])
+    ->name('api.carrito');
 
-Route::post('/carrito/agregar', [App\Http\Controllers\CarritoController::class, 'agregar'])->name('api.carrito.agregar');
+Route::post('/carrito/agregar', [App\Http\Controllers\CarritoController::class, 'agregar'])
+    ->name('api.carrito.agregar');
 
-Route::post('/carrito/actualizar', [App\Http\Controllers\CarritoController::class, 'actualizar'])->name('api.carrito.actualizar');
+Route::post('/carrito/actualizar', [App\Http\Controllers\CarritoController::class, 'actualizar'])
+    ->name('api.carrito.actualizar');
 
-Route::post('/carrito/quitar', [App\Http\Controllers\CarritoController::class, 'quitar'])->name('api.carrito.quitar');
+Route::post('/carrito/quitar', [App\Http\Controllers\CarritoController::class, 'quitar'])
+    ->name('api.carrito.quitar');
 
-Route::post('/carrito/vaciar', [App\Http\Controllers\CarritoController::class, 'vaciar'])->name('api.carrito.vaciar');
+Route::post('/carrito/vaciar', [App\Http\Controllers\CarritoController::class, 'vaciar'])
+    ->name('api.carrito.vaciar');
 
 
 // --- PAGOS Y ÓRDENES ---
@@ -82,7 +85,7 @@ Route::post('/productos', [ArtesanoController::class, 'guardarProducto'])
 // --- CHATBOT ---
 
 Route::post('/chatbot/mensaje', [
-    \App\Http\Controllers\ChatbotController::class,
+    ChatbotController::class,
     'mensaje'
 ])->middleware('throttle:20,1');
 
@@ -101,49 +104,60 @@ Route::post('/productos/remoto', function (Request $request) {
         $tokenEsperado === '' ||
         !hash_equals($tokenEsperado, $token)
     ) {
-
         return response()->json([
             'mensaje' => 'No autorizado'
         ], 401);
-
     }
 
     $datos = $request->validate([
-
+        'user_id' => ['sometimes', 'required', 'integer', 'min:1'],
         'nombre' => ['required', 'string', 'max:120'],
-
         'categoria' => ['required', 'string', 'max:60'],
-
         'precio' => ['required', 'integer', 'min:1'],
-
         'descripcion' => ['required', 'string', 'max:1000'],
-
         'imagen' => ['required', 'string', 'max:255'],
-
         'cloudinary_public_id' => ['required', 'string', 'max:255'],
-
         'cloudinary_imagen_url' => ['required', 'url', 'max:255'],
-
     ]);
 
     $producto = \App\Models\Producto::create([
-
         ...$datos,
-
         'ruta_detalle' => 'mostrar-producto',
-
         'destacado' => false,
-
     ]);
 
     return response()->json([
-
         'mensaje' => 'Producto registrado correctamente',
-
         'producto' => $producto,
-
     ], 201);
 
+});
+
+
+Route::get('/artesanos/{userId}/productos', function (
+    Request $request,
+    int $userId
+) {
+    $token = $request->bearerToken();
+    $tokenEsperado = config('services.artcraft.api_token');
+
+    if (
+        !is_string($token) ||
+        !is_string($tokenEsperado) ||
+        $tokenEsperado === '' ||
+        !hash_equals($tokenEsperado, $token)
+    ) {
+        return response()->json([
+            'mensaje' => 'No autorizado',
+        ], 401);
+    }
+
+    $productos = \App\Models\Producto::query()
+        ->where('user_id', $userId)
+        ->latest('id')
+        ->get();
+
+    return response()->json($productos);
 });
 
 
