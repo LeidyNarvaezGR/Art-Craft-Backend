@@ -13,16 +13,19 @@ class Producto extends Model
     private static ?array $imagenes = null;
 
     protected $fillable = [
-         'nombre',
-    'descripcion',
-    'categoria',
-    'precio',
-    'imagen',
-    'cloudinary_public_id',
-    'cloudinary_imagen_url',
-    'ruta_detalle',
-    'destacado',
-    'user_id',
+        'nombre',
+        'descripcion',
+        'categoria',
+        'precio',
+        'imagen',
+        'cloudinary_public_id',
+        'cloudinary_imagen_url',
+        'ruta_detalle',
+        'destacado',
+        'user_id',
+        'artesano_id',
+        'stock',
+        'activo',
     ];
 
     protected function casts(): array
@@ -86,5 +89,9 @@ class Producto extends Model
     {
         return $query->where('categoria', $categoria);
     }
-   
+
+    public function artesano(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'artesano_id');
+    }
 }

@@ -13,6 +13,7 @@ class OrdenItem extends Model
     protected $fillable = [
         'orden_id',
         'producto_id',
+        'artesano_id',
         'nombre',
         'precio',
         'cantidad',

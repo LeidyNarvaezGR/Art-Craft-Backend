@@ -8,8 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->string('foto_perfil')->nullable();
+        $agregarFotoPerfil = ! Schema::hasColumn('users', 'foto_perfil');
+        Schema::table('users', function (Blueprint $table) use ($agregarFotoPerfil) {
+            if ($agregarFotoPerfil) {
+                $table->string('foto_perfil')->nullable();
+            }
             $table->string('cloudinary_public_id')->nullable();
             $table->text('descripcion')->nullable();
             $table->string('telefono', 20)->nullable();
@@ -21,7 +24,6 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table->dropColumn([
-                'foto_perfil',
                 'cloudinary_public_id',
                 'descripcion',
                 'telefono',

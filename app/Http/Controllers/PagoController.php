@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Orden;
 use App\Models\Producto;
+use App\Services\PagoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -11,19 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class PagoController extends Controller
 {
-    // Solo se permiten pagos de prueba en desarrollo.
-    private function verificarEntorno(): void
-    {
-        abort_unless(
-            app()->environment('local'),
-            403,
-            'Los pagos simulados solo están disponibles en desarrollo.'
-        );
-    }
+    public function __construct(private PagoService $pagos) {}
 
     public function crear(Request $request)
     {
-        $this->verificarEntorno();
+        $this->pagos->verificarEntorno();
 
         $datos = $request->validate([
             'nombre' => 'required|string|max:150',
@@ -31,7 +24,7 @@ class PagoController extends Controller
             'telefono' => 'required|string|max:30',
             'direccion' => 'required|string|max:255',
             'ciudad' => 'required|string|max:100',
-            'metodo_pago' => 'required|in:tarjeta,nequi,pse,payu',
+            'metodo_pago' => 'required|in:tarjeta,nequi,pse',
             'escenario' => 'sometimes|required|in:aprobado,rechazado,pendiente',
             'intento_compra' => 'required|uuid',
             'productos' => 'required|array|min:1',
@@ -46,7 +39,6 @@ class PagoController extends Controller
             abort_unless(is_string($clave) && trim($clave) !== '' &&
                 hash_equals($clave, (string) $request->header('X-Artcraft-Demo-Key')),
                 403, 'No autorizado.');
-            abort_if($datos['metodo_pago'] === 'payu', 422, 'PayU no es un método del simulador.');
         }
         $estadoPago = $datos['escenario'] ?? 'pendiente';
 
@@ -57,6 +49,9 @@ class PagoController extends Controller
         )->first();
 
         if ($ordenExistente) {
+            abort_unless($ordenExistente->usuario_id === null &&
+                $ordenExistente->email === $datos['email'], 409,
+                'La orden no coincide con el intento de compra.');
             abort_unless($ordenExistente->metodo_pago === $datos['metodo_pago'],
                 409, 'El método de pago no coincide con la orden.');
             if ($esSimulacion) {
@@ -100,6 +95,7 @@ class PagoController extends Controller
 
             $detalles[] = [
                 'producto_id' => $producto->id,
+                'artesano_id' => $producto->artesano_id,
                 'nombre' => $producto->nombre,
                 'precio' => $precio,
                 'cantidad' => $cantidad,
@@ -107,7 +103,7 @@ class PagoController extends Controller
             ];
         }
 
-        $envio = 10000;
+        $envio = PagoService::ENVIO;
         $total = $subtotal + $envio;
 
         $orden = DB::transaction(function () use (
@@ -154,72 +150,57 @@ class PagoController extends Controller
     }
 
 
-public function confirmarSimulado(Request $request)
-{
-    $this->verificarEntorno();
+    public function confirmarSimulado(Request $request)
+    {
+        $this->pagos->verificarEntorno();
 
-    // Comprobar que la solicitud venga de nuestro frontend.
-    $clave = config('services.artcraft_demo.key');
+        $clave = config('services.artcraft_demo.key');
+        abort_unless(is_string($clave) && trim($clave) !== '' &&
+            hash_equals($clave, (string) $request->header('X-Artcraft-Demo-Key')),
+            403, 'No autorizado.');
 
-    abort_unless(
-        is_string($clave)
-            && $clave !== ''
-            && hash_equals(
-                $clave,
-                (string) $request->header('X-Artcraft-Demo-Key')
-            ),
-        403,
-        'No autorizado.'
-    );
+        $datos = $request->validate([
+            'orden_id' => 'required|integer|exists:ordenes,id',
+            'referencia' => 'required|string',
+        ]);
 
-    // Validar los datos de la orden.
-    $datos = $request->validate([
-        'orden_id' => 'required|integer|exists:ordenes,id',
-        'referencia' => 'required|string',
-    ]);
+        $orden = DB::transaction(function () use ($datos) {
+            $orden = Orden::whereNull('usuario_id')
+                ->whereKey($datos['orden_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
 
-    $orden = DB::transaction(function () use ($datos) {
+            abort_unless($orden->referencia === $datos['referencia'],
+                409, 'La referencia de la orden no coincide.');
 
-        $orden = Orden::whereKey($datos['orden_id'])
-            ->lockForUpdate()
-            ->firstOrFail();
+            // No modificar el resultado de una orden del simulador nuevo
+            // ni confirmar órdenes de métodos externos o antiguos no admitidos.
+            abort_if(! in_array($orden->metodo_pago, ['tarjeta', 'nequi', 'pse'], true) ||
+                str_starts_with($orden->referencia, 'SIM-'),
+                422, 'Esta orden no se confirma con el simulador anterior.');
 
-        // Verificar que la referencia sea correcta.
-        if ($orden->referencia !== $datos['referencia']) {
-            abort(409, 'La referencia de la orden no coincide.');
-        }
+            if ($orden->estado_pago === 'aprobado') {
+                return $orden;
+            }
 
-        // Las órdenes del nuevo simulador conservan su resultado original.
-        abort_if($orden->metodo_pago === 'payu' || str_starts_with($orden->referencia, 'SIM-'),
-            422, 'Esta orden no se confirma con el simulador anterior.');
+            abort_unless($orden->estado_pago === 'pendiente',
+                409, 'Esta orden no se puede confirmar.');
 
-        // Si ya está aprobado, no modificarlo nuevamente.
-        if ($orden->estado_pago === 'aprobado') {
-            return $orden;
-        }
+            // Mantener el procesamiento compartido incorporado por el equipo.
+            return $this->pagos->procesarPago(
+                $orden,
+                $orden->intento_compra ?? (string) Str::uuid(),
+                false
+            );
+        });
 
-        // Solo se pueden aprobar órdenes pendientes.
-        if ($orden->estado_pago !== 'pendiente') {
-            abort(409, 'Esta orden no se puede confirmar.');
-        }
-
-        // Aprobar el pago simulado.
-        $orden->estado_pago = 'aprobado';
-        $orden->estado = 'confirmada';
-        $orden->fecha_pago = now();
-
-        $orden->save();
-
-        return $orden;
-    });
-
-    return response()->json([
-        'success' => true,
-        'mensaje' => 'Pago de demostración aprobado.',
-        'orden_id' => $orden->id,
-        'referencia' => $orden->referencia,
-        'estado_pago' => $orden->estado_pago,
-        'total' => $orden->total,
-    ]);
-}
+        return response()->json([
+            'success' => true,
+            'mensaje' => 'Resultado de pago de demostración: ' . $orden->estado_pago,
+            'orden_id' => $orden->id,
+            'referencia' => $orden->referencia,
+            'estado_pago' => $orden->estado_pago,
+            'total' => $orden->total,
+        ]);
+    }
 }
