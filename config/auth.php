@@ -60,18 +60,19 @@ return [
     | Supported: "database", "eloquent"
     |
     */
+'providers' => [
 
-    'providers' => [
-        'users' => [
-            'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', User::class),
-        ],
-
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
+    'users' => [
+        'driver' => 'eloquent',
+        'model' => env('AUTH_MODEL', App\Models\User::class),
     ],
+
+    'cuentas_web' => [
+        'driver' => 'eloquent',
+        'model' => App\Models\CuentaWeb::class,
+    ],
+
+],
 
     /*
     |--------------------------------------------------------------------------
@@ -92,14 +93,25 @@ return [
     |
     */
 
-    'passwords' => [
-        'users' => [
-            'provider' => 'users',
-            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
-            'throttle' => 60,
-        ],
+  'passwords' => [
+
+    'users' => [
+        'provider' => 'users',
+        'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+        'expire' => 60,
+        'throttle' => 60,
     ],
+
+    'cuentas_web' => [
+        'driver' => 'database',
+        'provider' => 'cuentas_web',
+        'connection' => 'artcraft_web',
+        'table' => 'password_reset_tokens',
+        'expire' => 60,
+        'throttle' => 60,
+    ],
+
+],
 
     /*
     |--------------------------------------------------------------------------

@@ -31,13 +31,25 @@ class PagoController extends Controller
             'telefono' => 'required|string|max:30',
             'direccion' => 'required|string|max:255',
             'ciudad' => 'required|string|max:100',
-            'metodo_pago' => 'required|in:tarjeta,nequi,pse',
+            'metodo_pago' => 'required|in:tarjeta,nequi,pse,payu',
+            'escenario' => 'sometimes|required|in:aprobado,rechazado,pendiente',
             'intento_compra' => 'required|uuid',
             'productos' => 'required|array|min:1',
             'productos.*.id' => 'required|integer|distinct|exists:productos,id',
             'productos.*.cantidad' => 'required|integer|min:1|max:100',
         ]);
       
+        // La simulación nueva requiere la clave interna del frontend.
+        $esSimulacion = isset($datos['escenario']);
+        if ($esSimulacion) {
+            $clave = config('services.artcraft_demo.key');
+            abort_unless(is_string($clave) && trim($clave) !== '' &&
+                hash_equals($clave, (string) $request->header('X-Artcraft-Demo-Key')),
+                403, 'No autorizado.');
+            abort_if($datos['metodo_pago'] === 'payu', 422, 'PayU no es un método del simulador.');
+        }
+        $estadoPago = $datos['escenario'] ?? 'pendiente';
+
         // Revisar si este intento de compra ya fue registrado.
         $ordenExistente = Orden::where(
             'intento_compra',
@@ -45,6 +57,13 @@ class PagoController extends Controller
         )->first();
 
         if ($ordenExistente) {
+            abort_unless($ordenExistente->metodo_pago === $datos['metodo_pago'],
+                409, 'El método de pago no coincide con la orden.');
+            if ($esSimulacion) {
+                abort_unless(str_starts_with($ordenExistente->referencia, 'SIM-') &&
+                    $ordenExistente->estado_pago === $estadoPago,
+                    409, 'El escenario no coincide con la orden registrada.');
+            }
             return response()->json([
                 'success' => true,
                 'mensaje' => 'Esta compra ya estaba registrada.',
@@ -96,7 +115,9 @@ class PagoController extends Controller
             $subtotal,
             $envio,
             $total,
-            $detalles
+            $detalles,
+            $esSimulacion,
+            $estadoPago
         ) {
             $orden = Orden::create([
                 'intento_compra' => $datos['intento_compra'],
@@ -106,14 +127,15 @@ class PagoController extends Controller
                 'telefono' => $datos['telefono'],
                 'direccion' => $datos['direccion'],
                 'ciudad' => $datos['ciudad'],
-                'referencia' => 'ART-' . Str::uuid(),
+                'referencia' => ($esSimulacion ? 'SIM-' : 'ART-') . Str::uuid(),
                 'subtotal' => $subtotal,
                 'envio' => $envio,
                 'total' => $total,
                 'moneda' => 'COP',
-                'estado' => 'pendiente',
+                'estado' => $estadoPago,
                 'metodo_pago' => $datos['metodo_pago'],
-                'estado_pago' => 'pendiente',
+                'estado_pago' => $estadoPago,
+                'fecha_pago' => $estadoPago === 'aprobado' ? now() : null,
             ]);
 
             $orden->items()->createMany($detalles);
@@ -166,6 +188,10 @@ public function confirmarSimulado(Request $request)
         if ($orden->referencia !== $datos['referencia']) {
             abort(409, 'La referencia de la orden no coincide.');
         }
+
+        // Las órdenes del nuevo simulador conservan su resultado original.
+        abort_if($orden->metodo_pago === 'payu' || str_starts_with($orden->referencia, 'SIM-'),
+            422, 'Esta orden no se confirma con el simulador anterior.');
 
         // Si ya está aprobado, no modificarlo nuevamente.
         if ($orden->estado_pago === 'aprobado') {

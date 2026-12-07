@@ -9,6 +9,8 @@ use App\Http\Controllers\AdminPedidosController;
 use App\Http\Controllers\ChatbotController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
+use App\Http\Controllers\RecuperacionClaveController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -63,17 +65,6 @@ Route::get('/pago/consultar/{orden}', [PagoController::class, 'consultar'])
 Route::get('/mis-ordenes', [PagoController::class, 'misOrdenes'])
     ->name('api.mis.ordenes');
 
-
-// --- PAGOS SIMULADOS ---
-
-if (app()->environment('local')) {
-
-    Route::post(
-        '/pago/confirmar-simulado',
-        [PagoController::class, 'confirmarSimulado']
-    );
-
-}
 
 
 // --- PRODUCTOS DEL ARTESANO ---
@@ -175,3 +166,20 @@ Route::get('/admin/pedidos', [
     AdminPedidosController::class,
     'index'
 ]);
+
+// Recuperacion de contraseña: cliente, artesano y administrador
+
+Route::prefix('auth')->group(function () {
+
+    Route::post('/recuperar-clave', [
+        RecuperacionClaveController::class,
+        'enviarEnlace'
+    ])->middleware('throttle:5,1');
+
+    Route::post('/restablecer-clave', [
+        RecuperacionClaveController::class,
+        'restablecer'
+    ])->middleware('throttle:5,1');
+
+});
+
